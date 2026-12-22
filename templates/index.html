@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Transformer Lab: encoder-decoder training and generation</title>
+<meta name="claude:search" content="Interactive animation of the full encoder-decoder transformer from Attention Is All You Need. A batch of two sentence pairs is tokenized, passed through multi-head self-attention, add and norm, feed forward, masked self-attention and cross-attention, then trained with backpropagation and used to generate a translation word by word. Every stage shows real matrices and a definition.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--fg:#1d2330;--mut:#667085;--card:#fff;--line:#d8d6cf;--acc:#0f766e;--acc2:#b45309;--pos:37,99,235;--neg:220,38,38;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161d;--fg:#e6e9ef;--mut:#98a2b3;--card:#1a202b;--line:#2c3544;--acc:#2dd4bf;--acc2:#fbbf24;--pos:96,165,250;--neg:248,113,113}}
+:root[data-theme="dark"]{--bg:#12161d;--fg:#e6e9ef;--mut:#98a2b3;--card:#1a202b;--line:#2c3544;--acc:#2dd4bf;--acc2:#fbbf24;--pos:96,165,250;--neg:248,113,113}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0 auto;background:var(--bg);color:var(--fg);font:15px/1.5 "Iowan Old Style",Georgia,serif;max-width:1240px;padding:18px}
+h1{font-size:26px;margin:0 0 4px}p.sub{margin:0 0 14px;color:var(--mut)}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+button{font:14px system-ui,sans-serif;padding:7px 13px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;font:13px system-ui,sans-serif;color:var(--mut)}
+.rail{height:3px;background:var(--line);margin:6px 0 4px}.rail i{display:block;height:3px;background:var(--acc);transition:width .6s}
+.stp{font:13px system-ui,sans-serif;color:var(--mut);margin-bottom:10px}
+.wrap{display:grid;grid-template-columns:270px 1fr;gap:16px;align-items:start}@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.arch{position:sticky;top:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;font:11.5px system-ui,sans-serif}
+.arch .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px}.col{display:flex;flex-direction:column-reverse;gap:4px}
+.col h4{margin:0 0 4px;font-size:12px;text-align:center;order:99}
+.blk{padding:5px 4px;border:1px solid var(--line);border-radius:5px;text-align:center;color:var(--mut);transition:.3s}
+.blk.a{border-color:var(--acc2)}.blk.f{border-color:var(--acc)}
+.blk.on{background:var(--acc);color:#fff;border-color:var(--acc);transform:scale(1.04)}
+.mem{margin-top:8px;padding:5px;border:1px dashed var(--line);border-radius:5px;text-align:center;color:var(--mut)}.mem.on{border-color:var(--acc2);color:var(--acc2);font-weight:600}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.panel h2{margin:0 0 8px;font-size:20px}
+.def{border-left:3px solid var(--acc2);padding:2px 0 2px 12px;margin:0 0 14px;color:var(--fg)}
+code,.f{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--acc2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:1100px){.grid{grid-template-columns:1fr}}
+.shared{display:flex;flex-wrap:wrap;margin-bottom:12px;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+.sq{font:600 13px system-ui,sans-serif;margin:0 0 6px}
+.mw{display:inline-block;margin:0 14px 12px 0;vertical-align:top;max-width:100%;overflow-x:auto}
+.m{border-collapse:separate;border-spacing:2px;font:12px ui-monospace,Menlo,monospace}
+.m th{font-weight:500;color:var(--mut);padding:2px 5px;font-size:11px;text-align:center}.m th.r{text-align:right;white-space:nowrap}
+.m td{min-width:42px;text-align:center;padding:4px 5px;border-radius:3px;background:rgba(127,127,127,.08)}
+.m tr{animation:in .5s both}.m tr.hl td{outline:2px solid var(--acc2)}
+@keyframes in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.tl{margin:0 0 6px;font:13px system-ui,sans-serif}.tl>span:first-child{display:inline-block;width:110px;color:var(--mut)}
+.tok{display:inline-block;padding:3px 9px;margin:0 4px 4px 0;border:1px solid var(--acc);border-radius:4px;font:13px ui-monospace,monospace}.tok b{color:var(--acc2);margin-left:6px;font-weight:600}
+.bar1{display:flex;align-items:center;gap:8px;font:12px ui-monospace,monospace;margin:3px 0}.bar1 u{display:block;height:12px;background:var(--acc);border-radius:2px;transition:width .6s}.bar1.top u{background:var(--acc2)}
+.note{font:12px system-ui,sans-serif;color:var(--mut);margin-top:14px}
+svg.sp{width:180px;height:44px;border:1px solid var(--line);border-radius:4px}
+@media(prefers-reduced-motion:reduce){.m tr{animation:none}.blk,.rail i,.bar1 u{transition:none}}
+</style></head><body>
+<h1>Transformer Lab</h1>
+<p class="sub">The full encoder-decoder transformer. Two sentence pairs go in as one batch. Follow them block by block through training and then through text generation.</p>
+<div class="tabs"><button id="tT" class="on">Training</button><button id="tG">Text generation</button></div>
+<div class="bar" id="ctl"></div>
+<div class="rail"><i id="rail"></i></div><div class="stp" id="stp"></div>
+<div class="wrap"><div class="arch" id="arch"></div><div class="panel" id="main"></div></div>
+<p class="note">Scaled down so every matrix fits on screen: 1 encoder layer, 1 decoder layer, 2 attention heads of width 2, token vectors of 4 numbers, feed-forward width 6, tied embeddings. The original paper stacks 6 layers with 8 heads and 512 numbers per token, but each layer does exactly what you see here. Gradients come from a real backpropagation implementation running in your browser.</p>
+<script>
+const NH=2,DH=2,D=4,HID=6,LR=0.3;
+const VOC=['i','you','like','ai','data','mujhe','tumhe','pasand','<s>','</s>'];
+const PAIRS=[{src:[0,2,3],tgt:[5,3,7]},{src:[1,2,4],tgt:[6,4,7]}];
+const PT=['i like ai \u2192 mujhe ai pasand','you like data \u2192 tumhe data pasand'];
+let tape=[];
+class N{constructor(v){this.v=v;this.g=v.map(r=>r.map(()=>0));tape.push(this)}}
+const mmv=(a,b)=>a.map(r=>b[0].map((_,j)=>{let s=0;for(let k=0;k<r.length;k++)s+=r[k]*b[k][j];return s}));
+const trv=a=>a[0].map((_,j)=>a.map(r=>r[j]));
+const acc=(n,m)=>m.forEach((r,i)=>r.forEach((x,j)=>n.g[i][j]+=x));
+const smv=r=>{const m=Math.max(...r),e=r.map(v=>Math.exp(v-m)),s=e.reduce((a,b)=>a+b);return e.map(v=>v/s)};
+const mm=(a,b)=>{const n=new N(mmv(a.v,b.v));n.b=()=>{acc(a,mmv(n.g,trv(b.v)));acc(b,mmv(trv(a.v),n.g))};return n};
+const add=(a,b)=>{const n=new N(a.v.map((r,i)=>r.map((x,j)=>x+b.v[i][j])));n.b=()=>{acc(a,n.g);acc(b,n.g)};return n};
+const scal=(a,s)=>{const n=new N(a.v.map(r=>r.map(x=>x*s)));n.b=()=>acc(a,n.g.map(r=>r.map(x=>x*s)));return n};
+const addc=(a,C)=>{const n=new N(a.v.map((r,i)=>r.map((x,j)=>x+C[i][j])));n.b=()=>acc(a,n.g);return n};
+const tr=a=>{const n=new N(trv(a.v));n.b=()=>acc(a,trv(n.g));return n};
+const relu=a=>{const n=new N(a.v.map(r=>r.map(x=>Math.max(0,x))));n.b=()=>acc(a,n.g.map((r,i)=>r.map((x,j)=>a.v[i][j]>0?x:0)));return n};
+const smx=a=>{const n=new N(a.v.map(smv));n.b=()=>acc(a,n.g.map((r,i)=>{const p=n.v[i],d=r.reduce((s,x,k)=>s+x*p[k],0);return r.map((x,j)=>p[j]*(x-d))}));return n};
+const ln=a=>{const xh=[],sg=[];const v=a.v.map(r=>{const m=r.reduce((s,x)=>s+x,0)/r.length,s=Math.sqrt(r.reduce((s,x)=>s+(x-m)**2,0)/r.length+1e-5);sg.push(s);const h=r.map(x=>(x-m)/s);xh.push(h);return h});const n=new N(v);n.b=()=>acc(a,n.g.map((g,i)=>{const L=g.length,mg=g.reduce((s,x)=>s+x,0)/L,mh=g.reduce((s,x,k)=>s+x*xh[i][k],0)/L;return g.map((x,k)=>(x-mg-xh[i][k]*mh)/sg[i])}));return n};
+const gat=(E,ids)=>{const n=new N(ids.map(i=>E.v[i].slice()));n.b=()=>ids.forEach((id,i)=>n.g[i].forEach((x,j)=>E.g[id][j]+=x));return n};
+const cols=(a,s,e)=>{const n=new N(a.v.map(r=>r.slice(s,e)));n.b=()=>n.g.forEach((r,i)=>r.forEach((x,j)=>a.g[i][s+j]+=x));return n};
+const cat=l=>{const n=new N(l[0].v.map((_,i)=>l.flatMap(a=>a.v[i])));n.b=()=>{let o=0;l.forEach(a=>{a.g.forEach((r,i)=>r.forEach((_,j)=>r[j]+=n.g[i][o+j]));o+=a.v[0].length})};return n};
+const ce=(Zn,t,Nn)=>{const P=Zn.v.map(smv);let l=0;t.forEach((k,i)=>l-=Math.log(P[i][k]));const n=new N([[l/Nn]]);n.b=()=>{const g=n.g[0][0]/Nn;P.forEach((r,i)=>r.forEach((p,j)=>Zn.g[i][j]+=g*(p-(j===t[i]?1:0))))};return n};
+const PE=n=>Array.from({length:n},(_,p)=>Array.from({length:D},(_,i)=>i%2?Math.cos(p/Math.pow(10000,(i-1)/D)):Math.sin(p/Math.pow(10000,i/D))));
+const MASK=n=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>j>i?-Infinity:0));
+function mha(x,m,W,mask){const Q=mm(x,W.q),K=mm(m,W.k),V=mm(m,W.v),A=[],S=[],hs=[];
+ for(let h=0;h<NH;h++){const s=h*DH,e=s+DH;let sc=scal(mm(cols(Q,s,e),tr(cols(K,s,e))),1/Math.sqrt(DH));if(mask)sc=addc(sc,mask);S.push(sc);const a=smx(sc);A.push(a);hs.push(mm(a,cols(V,s,e)))}
+ const C=cat(hs);return{Q,K,V,S,A,C,out:mm(C,W.o)}}
+function run(p,src,tin){
+ const X=add(scal(gat(p.E,src),2),new N(PE(src.length))),Y=add(scal(gat(p.E,tin),2),new N(PE(tin.length)));
+ const ea=mha(X,X,{q:p.eq,k:p.ek,v:p.ev,o:p.eo},null),es1=add(X,ea.out),en1=ln(es1);
+ const eh=relu(mm(en1,p.e1)),ef=mm(eh,p.e2),es2=add(en1,ef),en2=ln(es2);
+ const sa=mha(Y,Y,{q:p.sq,k:p.sk,v:p.sv,o:p.so},MASK(tin.length)),ds1=add(Y,sa.out),dn1=ln(ds1);
+ const ca=mha(dn1,en2,{q:p.cq,k:p.ck,v:p.cv,o:p.co},null),ds2=add(dn1,ca.out),dn2=ln(ds2);
+ const dh=relu(mm(dn2,p.d1)),df=mm(dh,p.d2),ds3=add(dn2,df),dn3=ln(ds3),Zl=mm(dn3,tr(p.E));
+ return{src,tin,X,Y,ea,es1,en1,eh,ef,es2,en2,sa,ds1,dn1,ca,ds2,dn2,dh,df,ds3,dn3,Zl}}
+let rs=7;const rnd=()=>{rs|=0;rs=rs+0x6D2B79F5|0;let t=Math.imul(rs^rs>>>15,1|rs);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mk=(r,c,s)=>Array.from({length:r},()=>Array.from({length:c},()=>(rnd()+rnd()+rnd()-1.5)*s));
+function init(){rs=7;const P={E:mk(10,D,.6)};'eq ek ev eo sq sk sv so cq ck cv co'.split(' ').forEach(k=>P[k]=mk(D,D,.7));P.e1=mk(D,HID,.7);P.e2=mk(HID,D,.7);P.d1=mk(D,HID,.7);P.d2=mk(HID,D,.7);return P}
+function wrap(Pm){tape=[];const p={};for(const k in Pm)p[k]=new N(Pm[k]);return p}
+function trainEval(Pm){const p=wrap(Pm);const R=PAIRS.map(q=>{const tout=[...q.tgt,9],r=run(p,q.src,[8,...q.tgt]);r.tout=tout;r.L=ce(r.Zl,tout,8);return r});return{p,R,loss:R.reduce((s,r)=>s+r.L.v[0][0],0)}}
+function bw(c){c.R.forEach(r=>r.L.g=[[1]]);for(let i=tape.length-1;i>=0;i--)tape[i].b&&tape[i].b()}
+function upd(Pm,p){const O={};for(const k in Pm)O[k]=Pm[k].map((r,i)=>r.map((v,j)=>v-LR*p[k].g[i][j]));return O}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const fm=v=>v===-Infinity?'\u2212\u221e':(v<0?'\u2212':'')+Math.abs(v).toFixed(2);
+function mat(name,m,rl,cl,o={}){
+ const mx=Math.max(.01,...m.flat().filter(isFinite).map(Math.abs));
+ let h=`<div class="mw"><div class="sq">${name}</div><table class="m"><tr><th></th>${(cl||m[0].map((_,j)=>j+1)).map(c=>`<th>${c}</th>`).join('')}</tr>`;
+ m.forEach((r,i)=>{h+=`<tr style="animation-delay:${i*80}ms" class="${o.hl===i?'hl':''}"><th class="r">${rl?rl[i]:i+1}</th>`+r.map(v=>{const a=isFinite(v)?Math.min(1,Math.abs(v)/mx)*.6:0;return`<td style="background:rgba(${v<0?'var(--neg)':'var(--pos)'},${a})">${fm(v)}</td>`}).join('')+'</tr>'});
+ return h+'</table></div>'}
+const lab=ids=>ids.map(t=>VOC[t]),d4=['d1','d2','d3','d4'],h4=['h1','h1','h2','h2'],h6=['f1','f2','f3','f4','f5','f6'];
+const WN={E:'Embedding table E',eq:'Encoder Wq',ek:'Encoder Wk',ev:'Encoder Wv',eo:'Encoder Wo',e1:'Encoder FFN W1',e2:'Encoder FFN W2',sq:'Masked attn Wq',sk:'Masked attn Wk',sv:'Masked attn Wv',so:'Masked attn Wo',cq:'Cross attn Wq',ck:'Cross attn Wk',cv:'Cross attn Wv',co:'Cross attn Wo',d1:'Decoder FFN W1',d2:'Decoder FFN W2'};
+const WS=ks=>`<div class="shared">${ks.map(k=>mat(WN[k],S.P[k],null,null)).join('')}</div>`;
+const ATT=(a,rl,kl,qkv,showS,o)=>(qkv?mat('Q = x\u00b7Wq',a.Q.v,rl,h4,o)+mat('K = source\u00b7Wk',a.K.v,kl,h4)+mat('V = source\u00b7Wv',a.V.v,kl,h4):'')+(showS?a.S.map((s,h)=>mat(`scores head ${h+1} = QK\u1d40/\u221a2 + mask`,s.v,rl,kl,o)).join(''):'')+a.A.map((x,h)=>mat(`attention weights, head ${h+1}`,x.v,rl,kl,o)).join('')+mat('heads joined, \u00b7Wo',a.out.v,rl,d4,o);
+const two=(c,f)=>`<div class="grid">${c.R.map((r,i)=>`<div><div class="sq">Sentence ${i+1}: ${PT[i]}</div>${f(r,i)}</div>`).join('')}</div>`;
+const tk=(n,ids)=>`<div class="tl"><span>${n}</span>${ids.map(t=>`<span class="tok">${VOC[t]}<b>${t}</b></span>`).join('')}</div>`;
+const sn=(r,a,b,t1,t2,rl,cl)=>mat(t1,r[a].v,rl,cl)+mat(t2,r[b].v,rl,cl);
+const PRB=r=>r.Zl.v.map(smv);
+const NORM='Layer normalization rescales each token vector to mean 0 and spread 1, which keeps numbers stable so deep stacks train.';
+const RES='Residual (skip) connection: the layer input is added to the layer output, x + Sublayer(x), so the original signal is never lost and gradients flow back easily.';
+const TD=[
+{t:'Tokenize',b:['e0','d0'],d:'Tokenization splits a sentence into tokens and gives each an integer id. The encoder gets the source. The decoder gets the target shifted right, with <s> in front (teacher forcing), and is trained to output the target followed by </s>.',f:c=>two(c,r=>tk('source',r.src)+tk('decoder input',r.tin)+tk('target (labels)',r.tout))},
+{t:'Embedding + positional encoding',b:['e0','d0'],d:'Embedding looks up each id in table E to get a vector, scaled by \u221ad. Attention has no sense of order, so a fixed sine/cosine positional encoding PE is added: X = E[ids]\u00b72 + PE.',f:c=>`<div class="shared">${mat('PE (fixed sin/cos, 4 positions)',PE(4),null,d4)}</div>`+two(c,r=>mat('encoder input X',r.X.v,lab(r.src),d4)+mat('decoder input Y',r.Y.v,lab(r.tin),d4))},
+{t:'Encoder: multi-head self-attention',b:['e1'],d:'Self-attention lets every source word look at every other source word. Q (query) is what a token asks for, K (key) is what it offers, V (value) is what it passes on. Each head computes softmax(Q\u00b7K\u1d40/\u221adk)\u00b7V on its own slice of the vector, so different heads can track different relations. Heads are joined and multiplied by Wo.',f:c=>WS(['eq','ek','ev','eo'])+two(c,r=>ATT(r.ea,lab(r.src),lab(r.src),true,false))},
+{t:'Encoder: Add & Norm',b:['e2'],d:RES+' '+NORM,f:c=>two(c,r=>sn(r,'es1','en1','x + attention output','after layer norm',lab(r.src),d4))},
+{t:'Encoder: feed forward',b:['e3'],d:'The position-wise feed-forward network is a small 2-layer network applied to each token on its own: ReLU(x\u00b7W1)\u00b7W2. Attention mixes information between tokens, the feed-forward layer then processes each token individually.',f:c=>WS(['e1','e2'])+two(c,r=>mat('hidden = ReLU(x\u00b7W1)',r.eh.v,lab(r.src),h6)+mat('output = hidden\u00b7W2',r.ef.v,lab(r.src),d4))},
+{t:'Encoder: Add & Norm, output',b:['e4','mem'],d:'Second residual + layer norm. The result is the encoder output, called memory. Each source token now carries context from the whole sentence. The decoder will read it through cross-attention.',f:c=>two(c,r=>sn(r,'es2','en2','x + feed-forward output','encoder output (memory)',lab(r.src),d4))},
+{t:'Decoder: masked multi-head self-attention',b:['d1'],d:'Same as self-attention, but a causal mask adds \u2212\u221e to scores of future positions, which softmax turns into 0. Position t can only see positions up to t, so the decoder cannot cheat by reading the word it must predict.',f:c=>WS(['sq','sk','sv','so'])+two(c,r=>ATT(r.sa,lab(r.tin),lab(r.tin),true,true))},
+{t:'Decoder: Add & Norm',b:['d2'],d:RES+' '+NORM,f:c=>two(c,r=>sn(r,'ds1','dn1','y + masked attention output','after layer norm',lab(r.tin),d4))},
+{t:'Decoder: cross-attention',b:['d3','mem'],d:'Cross-attention (encoder-decoder attention) is where translation happens. Queries come from the decoder, but keys and values come from the encoder memory. Each target word chooses which source words to read. Rows are decoder tokens, columns are source tokens.',f:c=>WS(['cq','ck','cv','co'])+two(c,r=>ATT(r.ca,lab(r.tin),lab(r.src),true,false))},
+{t:'Decoder: Add & Norm',b:['d4'],d:RES+' '+NORM,f:c=>two(c,r=>sn(r,'ds2','dn2','y + cross-attention output','after layer norm',lab(r.tin),d4))},
+{t:'Decoder: feed forward',b:['d5'],d:'The decoder has its own position-wise feed-forward network, ReLU(x\u00b7W1)\u00b7W2, with separate weights from the encoder.',f:c=>WS(['d1','d2'])+two(c,r=>mat('hidden = ReLU(x\u00b7W1)',r.dh.v,lab(r.tin),h6)+mat('output = hidden\u00b7W2',r.df.v,lab(r.tin),d4))},
+{t:'Decoder: Add & Norm',b:['d6'],d:'Last residual + layer norm of the decoder layer. In the paper this encoder block and decoder block are repeated 6 times before the output layers.',f:c=>two(c,r=>sn(r,'ds3','dn3','x + feed-forward output','decoder output',lab(r.tin),d4))},
+{t:'Linear + softmax',b:['d7','d8'],d:'The linear layer scores every vocabulary word for each position (here it reuses E transposed, called weight tying). Softmax turns scores into probabilities that sum to 1. We want the probability of the correct next word to be high.',f:c=>two(c,r=>mat('logits = output\u00b7E\u1d40',r.Zl.v,lab(r.tin),VOC)+mat('softmax probabilities',PRB(r),lab(r.tin),VOC)+`<p class="f">P(correct word) = ${PRB(r).map((p,k)=>p[r.tout[k]].toFixed(3)).join(', ')}</p>`)},
+{t:'Cross-entropy loss',b:['d8'],d:'Loss at a position is \u2212log P(correct word): near 0 when confident and right, large when wrong. The batch loss is the average over all 8 positions (2 sentences \u00d7 4 target tokens).',f:c=>two(c,r=>mat('\u2212log P(correct)',PRB(r).map((p,k)=>[-Math.log(p[r.tout[k]])]),lab(r.tin).map((w,k)=>w+' \u2192 '+VOC[r.tout[k]]),['loss']))+`<p class="f">batch loss = ${c.loss.toFixed(4)}</p>`},
+{t:'Backward pass: gradients',b:['all'],d:'Backpropagation applies the chain rule from the loss backwards through softmax, the feed-forward layers, cross-attention, masked attention, encoder, and finally the embeddings. Every weight gets a gradient: how much the loss rises if that weight rises. The Wq, Wk, Wv, Wo of all three attention blocks are updated this way.',f:c=>`<div class="shared">${['E','eq','ek','sq','cq','ck','e1'].map(k=>mat('\u2202Loss/\u2202 '+WN[k],c.p[k].g,k==='E'?VOC:null,null)).join('')}</div>`},
+{t:'Update the weights',b:['all'],d:'Gradient descent: W_new = W \u2212 lr\u00b7gradient, with lr = '+LR+'. Shown for the cross-attention query and key projections. Press Next to run the next round with the new weights. The loss goes down round after round.',f:(c,NP)=>`<div class="shared">${['cq','ck'].map(k=>mat(WN[k]+' old',S.P[k])+mat('\u2212lr \u00b7 gradient',c.p[k].g.map(r=>r.map(x=>-LR*x)))+mat(WN[k]+' new',NP[k])).join('')}</div><p class="f">loss now ${c.loss.toFixed(4)} \u2192 after update ${trainEval(NP).loss.toFixed(4)}</p>`}];
+const SRC=PAIRS.map(q=>q.src);
+const GD=[
+{t:'Tokenize the source',b:['e0'],d:'Generation starts from a source sentence only. Weights are frozen now, nothing is learned. The target is unknown, so the decoder starts with just <s> and writes one word at a time.',f:(r)=>tk('source',r.src)+tk('decoder input',r.tin)},
+{t:'Encoder runs once',b:['e0','e1','e2','e3','e4','mem'],d:'The whole encoder (embedding, self-attention, add & norm, feed-forward, add & norm) runs one time. Its output, the memory, is reused at every decoding step.',f:r=>ATT(r.ea,lab(r.src),lab(r.src),false,false)+mat('encoder output (memory)',r.en2.v,lab(r.src),d4)},
+{t:'Decoder input so far',b:['d0'],d:'The words generated so far (starting with <s>) are embedded and given positions, exactly as in training. The sequence grows by one token each loop.',f:r=>tk('decoder input',r.tin)+mat('Y = embedding + PE',r.Y.v,lab(r.tin),d4)},
+{t:'Masked self-attention + Add & Norm',b:['d1','d2'],d:'The decoder looks at the words it has written. The mask is still on. The outlined last row is the newest token, the only one used to predict the next word.',f:(r,l)=>ATT(r.sa,lab(r.tin),lab(r.tin),false,false,{hl:l})+mat('after Add & Norm',r.dn1.v,lab(r.tin),d4,{hl:l})},
+{t:'Cross-attention + Add & Norm',b:['d3','d4','mem'],d:'The newest token queries the encoder memory. The outlined row shows which source words it reads while choosing the next target word.',f:(r,l)=>ATT(r.ca,lab(r.tin),lab(r.src),false,false,{hl:l})+mat('after Add & Norm',r.dn2.v,lab(r.tin),d4,{hl:l})},
+{t:'Feed forward + Add & Norm',b:['d5','d6'],d:'Position-wise feed-forward network and the last residual + layer norm of the decoder.',f:(r,l)=>mat('hidden = ReLU(x\u00b7W1)',r.dh.v,lab(r.tin),h6,{hl:l})+mat('decoder output',r.dn3.v,lab(r.tin),d4,{hl:l})},
+{t:'Linear + softmax: choose a word',b:['d7','d8'],d:'The last row is scored against the whole vocabulary and softmax gives probabilities. Greedy decoding takes the highest one. (Sampling or beam search would use the same probabilities differently.)',f:(r,l)=>{const P=smv(r.Zl.v[l]),k=P.indexOf(Math.max(...P));return mat('logits',r.Zl.v,lab(r.tin),VOC,{hl:l})+VOC.map((w,i)=>`<div class="bar1 ${i===k?'top':''}"><span style="width:56px">${w}</span><u style="width:${P[i]*240}px"></u>${(P[i]*100).toFixed(1)}%</div>`).join('')+`<p class="f">next word = ${VOC[k]}</p>`}},
+{t:'Append and repeat',b:['d0'],d:'The chosen word is appended to the decoder input and the decoder loop runs again, reusing the stored encoder memory. Generation stops when the model outputs </s>.',f:(r,l)=>{const P=smv(r.Zl.v[l]),k=P.indexOf(Math.max(...P)),fin=k===9||r.tin.length>=4;return tk('decoder input',r.tin.concat(fin?[]:[k]))+(fin?`<p class="f">finished: ${lab(r.tin.slice(1)).join(' ')}</p>`:'')}}];
+const ENC=[['e0','Input embedding + positional encoding'],['e1','Multi-head self-attention','a'],['e2','Add & Norm'],['e3','Feed forward','f'],['e4','Add & Norm']];
+const DEC=[['d0','Output embedding (shifted right) + positional encoding'],['d1','Masked multi-head self-attention','a'],['d2','Add & Norm'],['d3','Cross-attention','a'],['d4','Add & Norm'],['d5','Feed forward','f'],['d6','Add & Norm'],['d7','Linear'],['d8','Softmax']];
+const col=(n,a)=>`<div class="col"><h4>${n}</h4>${a.map(b=>`<div class="blk ${b[2]||''}" data-b="${b[0]}">${b[1]}</div>`).join('')}</div>`;
+$('arch').innerHTML=`<div class="cols">${col('Encoder',ENC)}${col('Decoder',DEC)}</div><div class="mem" id="mem">encoder output (memory) feeds the decoder K and V</div>`;
+const S={tab:'T',P:init(),step:0,epoch:0,hist:[],timer:null,src:0,tin:[8],gs:0,NP:null};
+S.hist=[trainEval(S.P).loss];
+const spark=()=>{const h=S.hist,mx=Math.max(...h),mn=Math.min(...h);return `<svg class="sp" viewBox="0 0 180 44"><polyline fill="none" stroke="var(--acc2)" stroke-width="2" points="${h.map((v,i)=>`${i/Math.max(1,h.length-1)*180},${40-(v-mn)/(mx-mn||1)*36}`).join(' ')}"/></svg>`};
+function hlite(b){document.querySelectorAll('[data-b]').forEach(e=>e.classList.toggle('on',b.includes('all')||b.includes(e.dataset.b)));$('mem').classList.toggle('on',b.includes('mem'))}
+function render(){
+ const T=S.tab==='T',L=T?TD:GD,i=T?S.step:S.gs,st=L[i],ls=S.hist[S.hist.length-1];
+ $('tT').className=T?'on':'';$('tG').className=T?'':'on';
+ $('rail').style.width=i/(L.length-1)*100+'%';$('stp').textContent=`Step ${i+1} of ${L.length}`+(T?` \u00b7 round ${S.epoch}`:` \u00b7 word ${S.tin.length} of the output`);
+ hlite(st.b);let body;
+ const play=`<button id="bpl">${S.timer?'Pause':'Play'}</button>`;
+ if(T){
+  const c=trainEval(S.P);if(i>=14){bw(c);S.NP=upd(S.P,c.p)}
+  body=st.f(c,S.NP);
+  $('ctl').innerHTML=`<button id="bp">Back</button><button id="bn">Next</button>${play}<button id="bf">Train 100 rounds</button><button id="br">Reset weights</button><span>loss ${ls.toFixed(4)}</span>${spark()}`;
+  $('bf').onclick=fast;$('br').onclick=()=>{stop();S.P=init();S.epoch=0;S.step=0;S.hist=[trainEval(S.P).loss];render()};
+ }else{
+  const r=run(wrap(S.P),SRC[S.src],S.tin);body=st.f(r,S.tin.length-1);
+  $('ctl').innerHTML=`<button id="bp">Back</button><button id="bn">Next</button>${play}<span>Source:</span>`+PT.map((p,k)=>`<button data-s="${k}" class="${k===S.src?'on':''}">${p.split(' \u2192')[0]}</button>`).join('')+`<span>trained ${S.epoch} rounds, loss ${ls.toFixed(3)}${S.epoch<100?' \u00b7 train first, otherwise the words are random':''}</span>`;
+  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stop();S.src=+b.dataset.s;S.tin=[8];S.gs=0;render()});
+ }
+ $('main').innerHTML=`<h2>${i+1}. ${st.t}</h2><p class="def">${st.d.replace(/</g,'&lt;')}</p>`+body;
+ $('bp').onclick=()=>go(-1);$('bn').onclick=()=>go(1);$('bpl').onclick=()=>{S.timer?stop():(S.timer=setInterval(()=>go(1),3200));render()};
+}
+function stop(){clearInterval(S.timer);S.timer=null}
+function go(d){
+ if(S.tab==='T'){
+  if(d>0&&S.step===15){S.P=S.NP;S.epoch++;S.hist.push(trainEval(S.P).loss);S.step=0}else S.step=Math.max(0,Math.min(15,S.step+d));
+ }else if(d>0&&S.gs===7){
+  const r=run(wrap(S.P),SRC[S.src],S.tin),P=r.Zl.v[S.tin.length-1],k=P.indexOf(Math.max(...P));
+  if(k===9||S.tin.length>=4){stop();S.tin=[8];S.gs=0}else{S.tin.push(k);S.gs=2}
+ }else S.gs=Math.max(0,Math.min(7,S.gs+d));
+ render()}
+function fast(){stop();for(let k=0;k<100;k++){const c=trainEval(S.P);bw(c);S.P=upd(S.P,c.p);S.epoch++;S.hist.push(c.loss)}S.step=0;render()}
+$('tT').onclick=()=>{stop();S.tab='T';render()};
+$('tG').onclick=()=>{stop();S.tab='G';S.tin=[8];S.gs=0;render()};
+render();
+</script></body></html>
